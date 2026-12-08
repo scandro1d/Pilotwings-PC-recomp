@@ -1,0 +1,19 @@
+# ROM-derived output: never commit or share
+gen/
+build/
+*.sfc
+*.smc
+rom_path.txt
+# runtime files
+pilotwings.ini
+pilotwings.state
+menusound.bin
+entries_found.txt
+shader_errors.txt
+screenshots/
+# test runs (save states, frame dumps: ROM-derived)
+t/
+# release staging / zips
+release/
+builder/Builder.exe
+builder_log.txt

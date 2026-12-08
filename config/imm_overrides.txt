@@ -1,0 +1,26 @@
+# Immediate-operand overrides applied by tools/recomp.py.
+# Format: ADDRESS EXPRESSION   -> the instruction's #immediate becomes (original + EXPRESSION).
+#         ADDRESS ! C-STATEMENT -> statement run before the instruction.
+# Banks $00-$7F and their $80-$FF mirrors both match.
+
+# ---- Pilotwings (USA): widescreen culling of 3D objects
+# The DSP-1 projection at 00:879E leaves the object's screen position in $1C (H - 128) and
+# $1E (V - 103). Sprite X values are then kept as A = screen X - 256, so screen 0..255 is
+# $FF00-$FFFF, screen -64..-1 is $FEC0-$FEFF and anything at screen X >= 256 (A >= 0) is dropped.
+# With widescreen, let pieces through that land in the side areas: A in 0..margin-1 (right side;
+# the X-high bit then comes out set, OAM X = 256+n, which the widened PPU shows on the right) and
+# A down to $FEC0 - margin (left side, OAM X = 512-n).
+
+# piece writer A (00:8640): CMP #$FEC0 / BCC skip
+00864B ! { uint16_t a_ = (uint16_t)C->a; if (a_ < (uint16_t)g_wsObjMargin || (a_ >= (uint16_t)(0xFEC0 - g_wsObjMargin) && a_ >= 0xFE00)) C->c = true; }
+# piece writer B (00:86E5): positive results are hidden at once (BMI / BPL), the rest must pass
+# CMP #$FEC0 / BCS
+0086EE ! if ((uint16_t)C->a < (uint16_t)g_wsObjMargin) C->n = true;
+0086F5 ! if ((uint16_t)C->a < (uint16_t)g_wsObjMargin) C->n = true;
+0086FA ! { uint16_t a_ = (uint16_t)C->a; if (a_ < (uint16_t)g_wsObjMargin || (a_ >= (uint16_t)(0xFEC0 - g_wsObjMargin) && a_ >= 0xFE00)) C->c = true; }
+# object centre check (00:97B2): $1C must be $FF00-$FFFF (centre on screen)
+0097B7 ! { uint16_t a_ = (uint16_t)C->a; if (a_ < (uint16_t)g_wsObjMargin || (a_ >= (uint16_t)(0xFF00 - g_wsObjMargin) && a_ >= 0xFE00)) C->c = true; }
+# vehicle engine shake: 01:D1F7 / 01:D1FF add 1 to the player sprite's X / Y on even frames
+# (LDA $FE, LSR, BCS skip, INC). With the option off the branch is always taken.
+01D1FA ! if (!g_vehicleShake) C->c = true;
+01D202 ! if (!g_vehicleShake) C->c = true;

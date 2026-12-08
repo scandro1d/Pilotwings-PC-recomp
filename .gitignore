@@ -10,7 +10,7 @@ pilotwings.state
 menusound.bin
 entries_found.txt
 shader_errors.txt
-screenshots/
+/screenshots/
 # test runs (save states, frame dumps: ROM-derived)
 t/
 # release staging / zips

@@ -820,9 +820,14 @@ static int run_test(int argc, char** argv) {
       if (*p == ',') p++;
       SDL_Event ev;
       memset(&ev, 0, sizeof(ev));
-      if (!strncmp(name, "Pad:", 4)) {
+      int pin = !strncmp(name, "Pad:", 4) ? pad_input_from_name(name + 4) : -1;
+      if (pin >= PAD_TRIGGER) {
+        ev.type = SDL_CONTROLLERAXISMOTION;
+        ev.caxis.axis = (Uint8)(pin - PAD_TRIGGER);
+        ev.caxis.value = 32767;
+      } else if (!strncmp(name, "Pad:", 4)) {
         ev.type = SDL_CONTROLLERBUTTONDOWN;
-        ev.cbutton.button = (Uint8)SDL_GameControllerGetButtonFromString(name + 4);
+        ev.cbutton.button = (Uint8)pin;
       } else {
         ev.type = SDL_KEYDOWN;
         ev.key.keysym.scancode = SDL_GetScancodeFromName(name);

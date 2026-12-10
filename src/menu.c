@@ -5,6 +5,7 @@
 #include <ctype.h>
 #include "menu.h"
 #include "config.h"
+#include "input_map.h"
 
 #define CW 720  // 4:3: the menu keeps the original picture shape on widescreen windows
 #define CH 540
@@ -192,8 +193,8 @@ int menu_open_count(void) { return s_openCount; }
 static void sound(int id) { if (g_menuSound) g_menuSound(id); }
 
 // ------------------------------------------------------------------ menu model
-enum { IT_PAGE, IT_CHOICE, IT_INT, IT_BOOL, IT_ACTION, IT_CONFIRM, IT_KEY, IT_KEY2, IT_PAD, IT_HOTKEY, IT_BACK };
-enum { P_MAIN, P_DISPLAY, P_EFFECTS, P_COLOR, P_WIDE, P_AUDIO, P_KEYS, P_PAD, P_HOTKEYS, P_EXTRAS, P_CONFIRM, P_COUNT };
+enum { IT_PAGE, IT_CHOICE, IT_INT, IT_BOOL, IT_ACTION, IT_CONFIRM, IT_BIND, IT_HOTKEY, IT_BACK };
+enum { P_MAIN, P_DISPLAY, P_EFFECTS, P_COLOR, P_WIDE, P_AUDIO, P_CONTROLS, P_HOTKEYS, P_EXTRAS, P_CONFIRM, P_COUNT };
 
 typedef struct Item {
   const char* label;
@@ -252,7 +253,23 @@ static const char* const kCpu[] = {"Original", "Fast (less slowdown)"};
 
 static const char* const kPageTitle[P_COUNT] = {
   "PILOTWINGS", "DISPLAY", "SCREEN EFFECTS", "COLOUR", "WIDESCREEN & ENHANCEMENTS", "AUDIO",
-  "KEYBOARD", "GAMEPAD", "HOTKEYS", "EXTRAS", "ARE YOU SURE?"};
+  "CONTROLS", "HOTKEYS", "EXTRAS", "ARE YOU SURE?"};
+
+// Controls page: what each input does in the game (from the manual's "Controller Operation"
+// panels). X and Y do nothing in Pilotwings, so they have no row.
+static const struct { int button; const char* name; const char* help; } kActions[] = {
+  {SNES_UP, "Nose down / lean forward", "Dive, fly forward. Also: up in the game's menus"},
+  {SNES_DOWN, "Nose up / lean back", "Climb, fly backward, slow the parachute. Also: down in the game's menus"},
+  {SNES_LEFT, "Turn left", "Also: left in the game's menus"},
+  {SNES_RIGHT, "Turn right", "Also: right in the game's menus"},
+  {SNES_A, "Throttle up / parachute / flare", "More power. Skydiving: open the parachute. Hang glider: air brake"},
+  {SNES_B, "Throttle down / brake", "Less power. Plane on the runway: brake"},
+  {SNES_L, "Change view / missile (L)", "Rocket belt: change the view. Helicopter: fire a missile"},
+  {SNES_R, "Change view / missile (R)", "Rocket belt: change the view. Helicopter: fire a missile"},
+  {SNES_START, "Start / pause", "Confirms in the game's menus and pauses a flight"},
+  {SNES_SELECT, "Title screen cursor", "Switches between Start and Continue"},
+};
+#define NACTIONS ((int)(sizeof(kActions) / sizeof(kActions[0])))
 
 static Item s_items[P_COUNT][24];
 static int s_count[P_COUNT];
@@ -269,9 +286,8 @@ static void build(void) {
   add(P_MAIN, (Item){"Colour", IT_PAGE, 0, 0, 0, 0, 0, P_COLOR, NULL});
   add(P_MAIN, (Item){"Widescreen & enhancements", IT_PAGE, 0, 0, 0, 0, 0, P_WIDE, NULL});
   add(P_MAIN, (Item){"Audio", IT_PAGE, 0, 0, 0, 0, 0, P_AUDIO, NULL});
-  add(P_MAIN, (Item){"Keyboard controls", IT_PAGE, 0, 0, 0, 0, 0, P_KEYS, NULL});
-  add(P_MAIN, (Item){"Gamepad controls", IT_PAGE, 0, 0, 0, 0, 0, P_PAD, NULL});
-  add(P_MAIN, (Item){"Hotkeys", IT_PAGE, 0, 0, 0, 0, 0, P_HOTKEYS, NULL});
+  add(P_MAIN, (Item){"Controls", IT_PAGE, 0, 0, 0, 0, 0, P_CONTROLS, "Change the controller buttons and keys for each action"});
+  add(P_MAIN, (Item){"Hotkeys", IT_PAGE, 0, 0, 0, 0, 0, P_HOTKEYS, "Keys for fullscreen, save states, fast forward, screenshots"});
   add(P_MAIN, (Item){"Extras", IT_PAGE, 0, 0, 0, 0, 0, P_EXTRAS, "The box, the cartridge and the manual in 3D"});
   add(P_MAIN, (Item){"Save state", IT_ACTION, 0, 0, 0, 0, 0, MA_SAVE, NULL});
   add(P_MAIN, (Item){"Load state", IT_ACTION, 0, 0, 0, 0, 0, MA_LOAD, NULL});
@@ -335,12 +351,9 @@ static void build(void) {
   add(P_AUDIO, (Item){"Audio", IT_BOOL, &s->audio, 0, 1, 1, kOnOff, 0, NULL});
   add(P_AUDIO, (Item){"Volume", IT_INT, &s->volume, 0, 100, 5, 0, 0, NULL});
 
-  for (int b = 0; b < SNES_BUTTONS; b++) {
-    add(P_KEYS, (Item){g_snesButtonNames[b], IT_KEY, &s->key[b], 0, 0, 0, 0, b,
-                       "Enter: rebind primary, Del: clear. Right: secondary"});
-    add(P_PAD, (Item){g_snesButtonNames[b], IT_PAD, &s->pad[b], 0, 0, 0, 0, b, "Enter / A: rebind, Del: clear"});
-  }
-  add(P_PAD, (Item){"Stick deadzone", IT_INT, &s->stickDeadzone, 0, 100, 5, 0, 0, NULL});
+  for (int i = 0; i < NACTIONS; i++)
+    add(P_CONTROLS, (Item){kActions[i].name, IT_BIND, 0, 0, 0, 0, 0, kActions[i].button, kActions[i].help});
+  add(P_CONTROLS, (Item){"Stick deadzone", IT_INT, &s->stickDeadzone, 0, 100, 5, 0, 0, NULL});
   for (int h = 0; h < HK_COUNT; h++)
     add(P_HOTKEYS, (Item){g_hotkeyNames[h], IT_HOTKEY, &s->hotkey[h], 0, 0, 0, 0, h,
                           "F2 / Esc always open the menu. Gamepad: L3+R3 or Guide"});
@@ -356,7 +369,9 @@ static int s_page, s_sel[P_COUNT], s_scroll[P_COUNT];
 static int s_stack[8], s_depth;
 static int s_action;
 static int s_capture;        // 0 none, else item type being captured
-static int s_captureSecond;  // keyboard: capturing the secondary key
+static Uint32 s_captureUntil; // gives up by itself then
+enum { COL_PAD, COL_KEY };
+static int s_col;            // Controls page: column the cursor is in
 static char s_toast[128];
 static uint32_t s_toastUntil;
 static char s_status[160];
@@ -391,6 +406,52 @@ void menu_notice(Uint32 ms, const char* text) {
   s_toastUntil = SDL_GetTicks() + ms;
 }
 void menu_set_status(const char* t) { snprintf(s_status, sizeof(s_status), "%s", t ? t : ""); }
+
+// "Invert up/down in flight" swaps what the two inputs do, so their rows swap names
+static const char* item_label(const Item* it) {
+  if (it->type == IT_BIND && g_set.invertPitch && (it->arg == SNES_UP || it->arg == SNES_DOWN))
+    return kActions[it->arg == SNES_UP ? 1 : 0].name;
+  return it->label;
+}
+static const char* item_help(const Item* it) {
+  if (it->type == IT_BIND && g_set.invertPitch && it->arg == SNES_UP) return "Climb, fly backward, slow the parachute. Also: up in the game's menus";
+  if (it->type == IT_BIND && g_set.invertPitch && it->arg == SNES_DOWN) return "Dive, fly forward. Also: down in the game's menus";
+  return it->help;
+}
+
+// a controller input by the name printed on the controller
+static const char* pad_label(int v) {
+  static const char* const xbox[] = {"A", "B", "X", "Y", "Back", "Guide", "Start", "L3", "R3", "LB", "RB",
+                                     "D-pad up", "D-pad down", "D-pad left", "D-pad right"};
+  static const char* const ps[] = {"Cross", "Circle", "Square", "Triangle", "Share", "PS", "Options", "L3", "R3", "L1", "R1",
+                                   "D-pad up", "D-pad down", "D-pad left", "D-pad right"};
+  if (v < 0) return "-";
+  SDL_GameController* p = pad_first();
+  SDL_GameControllerType t = p ? SDL_GameControllerGetType(p) : SDL_CONTROLLER_TYPE_UNKNOWN;
+  bool isPs = t == SDL_CONTROLLER_TYPE_PS3 || t == SDL_CONTROLLER_TYPE_PS4 || t == SDL_CONTROLLER_TYPE_PS5;
+  if (v == PAD_TRIGGER + SDL_CONTROLLER_AXIS_TRIGGERLEFT) return isPs ? "L2" : "LT";
+  if (v == PAD_TRIGGER + SDL_CONTROLLER_AXIS_TRIGGERRIGHT) return isPs ? "R2" : "RT";
+  if (v < (int)(sizeof(xbox) / sizeof(xbox[0]))) return isPs ? ps[v] : xbox[v];
+  const char* n = pad_input_name(v);
+  return n ? n : "-";
+}
+static const char* key_label(int sc) {
+  if (sc == SDL_SCANCODE_RETURN) return "Enter";
+  const char* n = sc >= 0 ? SDL_GetScancodeName(sc) : "-";
+  return *n ? n : "?";
+}
+
+// binds an input to an action; an action that already used it gets the old one in exchange
+static void bind_input(int* binds, int button, int v) {
+  for (int i = 0; i < NACTIONS; i++)
+    if (kActions[i].button != button && binds[kActions[i].button] == v) {
+      binds[kActions[i].button] = binds[button];
+      menu_toast("Swapped with: %s", item_label(&s_items[P_CONTROLS][i]));
+    }
+  binds[button] = v;
+  s_capture = 0;
+  sound(MENU_SND_SELECT);
+}
 
 static void change(Item* it, int dir) {
   if (!it->val) return;
@@ -428,7 +489,7 @@ static void activate(Item* it) {
       else if (it->arg != MA_QUIT) s_open = false;
       break;
     case IT_BOOL: case IT_CHOICE: change(it, +1); break;
-    case IT_KEY: case IT_PAD: case IT_HOTKEY: s_capture = it->type; s_captureSecond = 0; break;
+    case IT_BIND: case IT_HOTKEY: s_capture = it->type; s_captureUntil = SDL_GetTicks() + 6000; break;
     default: break;
   }
 }
@@ -439,16 +500,19 @@ static void nav(int dy, int dx, bool ok, bool back, bool del) {
   Item* it = &s_items[s_page][*sel];
   if (dy) { *sel = (*sel + dy + n) % n; sound(MENU_SND_MOVE); }
   if (dx) {
-    if (it->type == IT_KEY && dx > 0) { s_capture = IT_KEY; s_captureSecond = 1; sound(MENU_SND_SELECT); }
+    if (it->type == IT_BIND) {
+      int c = dx > 0 ? COL_KEY : COL_PAD;
+      if (c != s_col) { s_col = c; sound(MENU_SND_MOVE); }
+    }
     else if (it->val) {
       int before = *it->val;
       change(it, dx);
       if (*it->val != before) sound(MENU_SND_MOVE);
     }
   }
-  if (del && it->val && (it->type == IT_KEY || it->type == IT_PAD || it->type == IT_HOTKEY)) {
-    *it->val = -1;
-    if (it->type == IT_KEY) g_set.key2[it->arg] = -1;
+  if (del && (it->type == IT_BIND || it->type == IT_HOTKEY)) {
+    if (it->type == IT_HOTKEY) *it->val = -1;
+    else (s_col == COL_PAD ? g_set.pad : g_set.key)[it->arg] = -1;
     sound(MENU_SND_MOVE);
   }
   if (ok) {
@@ -470,18 +534,27 @@ void menu_handle_event(const SDL_Event* e) {
     if (e->type == SDL_KEYDOWN && !e->key.repeat) {
       SDL_Scancode sc = e->key.keysym.scancode;
       if (sc == SDL_SCANCODE_ESCAPE && s_capture != IT_HOTKEY) { s_capture = 0; return; }
-      if (s_capture == IT_KEY) {
-        if (s_captureSecond) g_set.key2[it->arg] = sc; else *it->val = sc;
-        s_capture = 0;
-      } else if (s_capture == IT_HOTKEY) {
+      if (s_capture == IT_HOTKEY) {
         *it->val = sc;
         s_capture = 0;
-      } else if (sc == SDL_SCANCODE_ESCAPE) {
-        s_capture = 0;
+      } else if (s_col == COL_KEY) {
+        bool taken = menu_is_menu_key(sc);
+        for (int h = 0; h < HK_COUNT; h++) taken |= g_set.hotkey[h] == (int)sc;
+        if (taken) menu_toast("%s is a hotkey, pick another key", key_label(sc));
+        else bind_input(g_set.key, it->arg, sc);
       }
-    } else if (e->type == SDL_CONTROLLERBUTTONDOWN && s_capture == IT_PAD) {
-      *it->val = e->cbutton.button;
-      s_capture = 0;
+    } else if (e->type == SDL_CONTROLLERBUTTONDOWN) {
+      int b = e->cbutton.button;
+      if (s_capture == IT_BIND && s_col == COL_PAD) {
+        if (b == SDL_CONTROLLER_BUTTON_GUIDE) menu_toast("%s opens this menu, pick another button", pad_label(b));
+        else bind_input(g_set.pad, it->arg, b);
+      } else if (b == SDL_CONTROLLER_BUTTON_B) {
+        s_capture = 0;  // waiting for a key: B on the controller cancels
+      }
+    } else if (e->type == SDL_CONTROLLERAXISMOTION && s_capture == IT_BIND && s_col == COL_PAD) {
+      int a = e->caxis.axis;
+      if ((a == SDL_CONTROLLER_AXIS_TRIGGERLEFT || a == SDL_CONTROLLER_AXIS_TRIGGERRIGHT) && e->caxis.value > PAD_TRIGGER_ON)
+        bind_input(g_set.pad, it->arg, PAD_TRIGGER + a);
     }
     return;
   }
@@ -519,21 +592,15 @@ static void value_text(Item* it, char* buf, int n) {
     case IT_BOOL: case IT_CHOICE: snprintf(buf, n, "%s", it->names[*it->val]); break;
     case IT_INT: snprintf(buf, n, "%d", *it->val); break;
     case IT_PAGE: case IT_CONFIRM: snprintf(buf, n, "%s", CURSOR_CH); break;
-    case IT_KEY: {
-      const char* a = *it->val >= 0 ? SDL_GetScancodeName(*it->val) : "-";
-      const char* b = g_set.key2[it->arg] >= 0 ? SDL_GetScancodeName(g_set.key2[it->arg]) : "-";
-      snprintf(buf, n, "%s  /  %s", a, b);
-      break;
-    }
     case IT_HOTKEY: snprintf(buf, n, "%s", *it->val >= 0 ? SDL_GetScancodeName(*it->val) : "-"); break;
-    case IT_PAD: {
-      const char* p = *it->val >= 0 ? SDL_GameControllerGetStringForButton(*it->val) : NULL;
-      snprintf(buf, n, "%s", p ? p : "-");
-      break;
-    }
     default: break;
   }
 }
+
+// Controls page: x positions of the two editable columns inside the panel, and their width
+#define BIND_PAD_X 340
+#define BIND_KEY_X 508
+#define BIND_W 160
 
 // draws text at an integer scale (headings)
 static int text_scaled(int x, int y, uint32_t c, const char* str, int sc) {
@@ -564,6 +631,7 @@ const uint32_t* menu_render(int* w, int* h) {
   // colours from the game: HUD gold / orange, title-screen white text, deep blue
   const uint32_t gold = rgba(232, 176, 48, 255), orange = rgba(224, 112, 24, 255);
   const uint32_t white = rgba(248, 248, 248, 255), dim = rgba(150, 160, 185, 255);
+  if (s_capture && SDL_TICKS_PASSED(SDL_GetTicks(), s_captureUntil)) s_capture = 0;
   if (s_open) {
     const uint32_t panel = rgba(6, 10, 28, 228), hi = rgba(28, 60, 150, 235);
     int px = 14, py = 30, pw = CW - 28, ph = CH - 60;
@@ -578,7 +646,14 @@ const uint32_t* menu_render(int* w, int* h) {
     text_scaled(px + 24, py + 10, gold, kPageTitle[s_page], 2);
     fill(px + 20, py + 44, pw - 40, 1, rgba(232, 176, 48, 120));
     int n = s_count[s_page], sel = s_sel[s_page];
-    const int rows = 19, lh = 19, top = py + 54;
+    bool binds = s_page == P_CONTROLS;
+    const int rows = binds ? 16 : 19, lh = binds ? 22 : 19, top = py + (binds ? 84 : 54);
+    if (binds) {
+      text(px + 40, py + 54, gold, "In the game");
+      text(px + BIND_PAD_X + 10, py + 54, gold, "Controller");
+      text(px + BIND_KEY_X + 10, py + 54, gold, "Keyboard");
+      fill(px + 20, py + 75, pw - 40, 1, rgba(232, 176, 48, 120));
+    }
     int* scroll = &s_scroll[s_page];
     if (sel < *scroll) *scroll = sel;
     if (sel >= *scroll + rows) *scroll = sel - rows + 1;
@@ -588,6 +663,20 @@ const uint32_t* menu_render(int* w, int* h) {
       int i = *scroll + r;
       Item* it = &s_items[s_page][i];
       int y = top + r * lh;
+      if (it->type == IT_BIND) {
+        // a fixed name, then the two cells; only the cells can be selected
+        text(px + 40, y, i == sel ? white : dim, item_label(it));
+        for (int c = 0; c < 2; c++) {
+          int x = px + (c == COL_PAD ? BIND_PAD_X : BIND_KEY_X);
+          bool on = i == sel && c == s_col;
+          fill(x, y - 2, BIND_W, lh - 2, on ? hi : rgba(24, 30, 56, 235));
+          if (on) text(x - 12, y, gold, CURSOR_CH);
+          const char* t = c == COL_PAD ? pad_label(g_set.pad[it->arg]) : key_label(g_set.key[it->arg]);
+          if (on && s_capture) t = c == COL_PAD ? "Press a button" : "Press a key";
+          text(x + 10, y, on && s_capture ? gold : on ? white : dim, t);
+        }
+        continue;
+      }
       if (i == sel) {
         fill(px + 14, y - 2, pw - 28, lh, hi);
         text(px + 18, y, gold, CURSOR_CH);
@@ -596,7 +685,7 @@ const uint32_t* menu_render(int* w, int* h) {
       if (it->onResume) text(lx + 2, y, gold, "*");
       char v[96];
       value_text(it, v, sizeof(v));
-      if (i == sel && s_capture) snprintf(v, sizeof(v), "%s", s_capture == IT_PAD ? "press a button..." : "press a key...");
+      if (i == sel && s_capture) snprintf(v, sizeof(v), "%s", "press a key...");
       if (it->type == IT_INT) {
         int bw = 110, bx = px + pw - 24 - bw - 56;
         fill(bx, y + 7, bw, 3, rgba(50, 60, 90, 255));
@@ -604,7 +693,9 @@ const uint32_t* menu_render(int* w, int* h) {
       }
       text(px + pw - 24 - text_w(v), y, i == sel ? white : dim, v);
     }
-    const char* help = s_items[s_page][sel].help;
+    const char* help = item_help(&s_items[s_page][sel]);
+    if (s_items[s_page][sel].type == IT_BIND)
+      text(px + 24, py + ph - 64, gold, s_capture ? (s_col == COL_PAD ? "Esc: cancel" : "Esc / B: cancel") : "Enter / A: change    Del / X: clear    Left / Right: column");
     if (help) {
       // the 4:3 panel is narrow: wrap a long help text onto two lines at a space
       int maxw = pw - 48;
@@ -632,10 +723,10 @@ const uint32_t* menu_render(int* w, int* h) {
       }
   }
   if (toast) {
-    int tw = text_w(s_toast) + 24;
-    fill((CW - tw) / 2, CH - 48, tw, 24, rgba(6, 10, 28, 220));
-    fill((CW - tw) / 2, CH - 48, tw, 2, gold);
-    text((CW - tw) / 2 + 12, CH - 44, white, s_toast);
+    int tw = text_w(s_toast) + 24, ty = s_open && s_page == P_CONTROLS ? CH - 134 : CH - 48;  // clear of the help text
+    fill((CW - tw) / 2, ty, tw, 24, rgba(6, 10, 28, 220));
+    fill((CW - tw) / 2, ty, tw, 2, gold);
+    text((CW - tw) / 2 + 12, ty + 4, white, s_toast);
   }
   if (s_status[0] && !s_open) text(8, 8, rgba(200, 255, 200, 255), s_status);
   *w = CW;
@@ -651,6 +742,13 @@ int menu_check_layout(FILE* f) {
       Item* it = &s_items[p][i];
       char v[96];
       value_text(it, v, sizeof(v));
+      if (it->type == IT_BIND) {
+        int lw = 40 + text_w(it->label) + 14, a = text_w(pad_label(g_set.pad[it->arg])), k = text_w(key_label(g_set.key[it->arg]));
+        if (lw > BIND_PAD_X || a > BIND_W - 14 || k > BIND_W - 14) {
+          bad++;
+          if (f) fprintf(f, "menu layout: control '%s' needs %d > %d (cells %d, %d)\n", it->label, lw, BIND_PAD_X, a, k);
+        }
+      }
       int need = 40 + text_w(it->label) + 16 + (it->type == IT_INT ? 110 + 56 : 0) + text_w(v) + 24;
       if (need > pw) { bad++; if (f) fprintf(f, "menu layout: page %d '%s' = '%s' needs %d > %d\n", p, it->label, v, need, pw); }
       if (it->help && 24 + text_w(it->help) > 2 * (pw - 48)) {

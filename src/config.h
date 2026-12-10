@@ -57,9 +57,8 @@ typedef struct Settings {
   // audio
   int audio;
   int volume;            // 0..100
-  // input: SDL scancodes / SDL game controller buttons (-1 = unbound)
+  // input: SDL scancodes / SDL game controller buttons or PAD_TRIGGER + axis (-1 = unbound)
   int key[SNES_BUTTONS];
-  int key2[SNES_BUTTONS];
   int pad[SNES_BUTTONS];
   int hotkey[HK_COUNT];
   int stickDeadzone;     // 0..100
@@ -70,6 +69,12 @@ typedef struct Settings {
 extern Settings g_set;
 extern const char* const g_snesButtonNames[SNES_BUTTONS];
 extern const char* const g_hotkeyNames[HK_COUNT];
+
+// controller inputs that can be bound: buttons, and the two triggers (analog axes)
+#define PAD_TRIGGER 64
+#define PAD_TRIGGER_ON 12000  // axis value (0..32767) that counts as pressed
+const char* pad_input_name(int v);      // SDL name ("a", "lefttrigger"...), NULL if unbound
+int pad_input_from_name(const char* s); // -1 if unknown
 
 void settings_defaults(Settings* s);
 void settings_load(const char* path);

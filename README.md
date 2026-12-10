@@ -82,10 +82,14 @@ to open the settings: F2, or L3 + R3 on a gamepad.
 
 | Action | Keyboard | Gamepad |
 |---|---|---|
-| D-pad | Arrow keys | D-pad / left stick |
-| B / A / Y / X | Z / X / A / S | A / B / X / Y (SNES layout) |
-| L / R | Q / W | LB / RB |
-| Start / Select | Enter (or Space) / Right Shift | Start / Back |
+| Nose down / lean forward (Up) | Up | D-pad / left stick |
+| Nose up / lean back (Down) | Down | D-pad / left stick |
+| Turn left / right | Left / Right | D-pad / left stick |
+| Throttle up / parachute / flare (A) | X | B |
+| Throttle down / brake (B) | Z | A |
+| Change view / missile (L / R) | Q / W | LB / RB |
+| Start / pause | Enter | Start |
+| Title screen cursor (Select) | Right Shift | Back |
 | Settings menu (open / close) | F2 (or Esc) | L3 + R3 (click both sticks), or Guide |
 | Fullscreen toggle | F11 or Alt+Enter | |
 | Save / load state | F5 / F7 | |
@@ -95,8 +99,10 @@ to open the settings: F2, or L3 + R3 on a gamepad.
 The settings menu is a 4:3 panel (centred on widescreen windows). It pauses the game and holds every option, plus save/load state,
 **Restart game** (a full power cycle) and **Close game**, both with a confirmation.
 In the menu: arrows / D-pad to move, Enter / A to select, Left/Right to change a value,
-Esc / Backspace / B to go back. Controls and hotkeys are rebound on the *Keyboard*, *Gamepad*
-and *Hotkeys* pages; F2 and Esc always open the menu. Settings are saved to `pilotwings.ini` next to
+Esc / Backspace / B to go back. The *Controls* page lists what each input does in the game,
+with a controller column and a keyboard column to rebind it (Left/Right picks the column, Enter / A
+changes it, Del / X clears it). The triggers can be used too, and an input that is already taken is
+swapped. Other keys are on the *Hotkeys* page; F2 and Esc always open the menu. Settings are saved to `pilotwings.ini` next to
 the exe; delete it to get the defaults back (exclusive fullscreen at the desktop resolution,
 16:9 widescreen, VSync on, no CRT effect, antialiasing off, smooth water).
 
@@ -195,7 +201,8 @@ the JPEGs with Windows' WIC and draws with OpenGL: 4x multisampled, depth-tested
   skydiving. The hang glider, rocket belt, helicopter stage and bonus stages haven't been
   played through on this port yet. If something draws wrong in the side areas, turn off
   that part on the *Widescreen* page.
-- The game's 3D runs at a lower rate than 60 Hz, so motion is less smooth than the frame rate.
+- The game updates its height and pitch only every one to four frames, so climbing and diving
+  are less smooth than turning and flying ahead.
 
 ## License
 The code written for this port is released under the [MIT License](LICENSE). LakeSnes is MIT

@@ -37,14 +37,17 @@ uint16_t pad_snes_buttons(void) {
   const Uint8* ks = SDL_GetKeyboardState(NULL);
   for (int b = 0; b < SNES_BUTTONS; b++) {
     if (g_set.key[b] >= 0 && ks[g_set.key[b]]) st |= 1 << b;
-    if (g_set.key2[b] >= 0 && ks[g_set.key2[b]]) st |= 1 << b;
   }
   int dz = g_set.stickDeadzone * 32767 / 100;
   for (int i = 0; i < MAX_PADS; i++) {
     SDL_GameController* p = s_pads[i];
     if (!p) continue;
-    for (int b = 0; b < SNES_BUTTONS; b++)
-      if (g_set.pad[b] >= 0 && SDL_GameControllerGetButton(p, (SDL_GameControllerButton)g_set.pad[b])) st |= 1 << b;
+    for (int b = 0; b < SNES_BUTTONS; b++) {
+      int v = g_set.pad[b];
+      if (v < 0) continue;
+      if (v >= PAD_TRIGGER ? SDL_GameControllerGetAxis(p, (SDL_GameControllerAxis)(v - PAD_TRIGGER)) > PAD_TRIGGER_ON
+                           : SDL_GameControllerGetButton(p, (SDL_GameControllerButton)v)) st |= 1 << b;
+    }
     int ax = SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_LEFTX);
     int ay = SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_LEFTY);
     if (ax < -dz) st |= 1 << SNES_LEFT;

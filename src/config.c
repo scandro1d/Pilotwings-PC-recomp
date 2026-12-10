@@ -12,6 +12,18 @@ const char* const g_snesButtonNames[SNES_BUTTONS] = {
 const char* const g_hotkeyNames[HK_COUNT] = {
   "Menu", "Fullscreen", "Save state", "Load state", "Fast forward", "Screenshot"};
 
+const char* pad_input_name(int v) {
+  if (v < 0) return NULL;
+  if (v >= PAD_TRIGGER) return SDL_GameControllerGetStringForAxis((SDL_GameControllerAxis)(v - PAD_TRIGGER));
+  return SDL_GameControllerGetStringForButton((SDL_GameControllerButton)v);
+}
+int pad_input_from_name(const char* s) {
+  if (!*s) return -1;
+  SDL_GameControllerAxis a = SDL_GameControllerGetAxisFromString(s);
+  if (a == SDL_CONTROLLER_AXIS_TRIGGERLEFT || a == SDL_CONTROLLER_AXIS_TRIGGERRIGHT) return PAD_TRIGGER + a;
+  return (int)SDL_GameControllerGetButtonFromString(s);
+}
+
 void settings_defaults(Settings* s) {
   memset(s, 0, sizeof(*s));
   s->windowScale = 4;
@@ -46,8 +58,6 @@ void settings_defaults(Settings* s) {
     SDL_SCANCODE_Z, SDL_SCANCODE_A, SDL_SCANCODE_RSHIFT, SDL_SCANCODE_RETURN,
     SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT,
     SDL_SCANCODE_X, SDL_SCANCODE_S, SDL_SCANCODE_Q, SDL_SCANCODE_W};
-  // secondary keys: unbound by default (the primary set already uses Q/W/A/S/Z/X)
-  static const int keys2[SNES_BUTTONS] = {-1, -1, -1, SDL_SCANCODE_SPACE, -1, -1, -1, -1, -1, -1, -1, -1};
   // SNES layout: B = south, A = east, Y = west, X = north
   static const int pads[SNES_BUTTONS] = {
     SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_X, SDL_CONTROLLER_BUTTON_BACK, SDL_CONTROLLER_BUTTON_START,
@@ -55,7 +65,6 @@ void settings_defaults(Settings* s) {
     SDL_CONTROLLER_BUTTON_DPAD_RIGHT, SDL_CONTROLLER_BUTTON_B, SDL_CONTROLLER_BUTTON_Y,
     SDL_CONTROLLER_BUTTON_LEFTSHOULDER, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER};
   memcpy(s->key, keys, sizeof(keys));
-  memcpy(s->key2, keys2, sizeof(keys2));
   memcpy(s->pad, pads, sizeof(pads));
   s->hotkey[HK_MENU] = SDL_SCANCODE_F2;
   s->hotkey[HK_FULLSCREEN] = SDL_SCANCODE_F11;
@@ -129,10 +138,8 @@ void settings_load(const char* path) {
       char nm[64];
       snprintf(nm, sizeof(nm), "key_%s", g_snesButtonNames[b]);
       if (!SDL_strcasecmp(k, nm)) { g_set.key[b] = *v ? (int)SDL_GetScancodeFromName(v) : -1; done = true; break; }
-      snprintf(nm, sizeof(nm), "key2_%s", g_snesButtonNames[b]);
-      if (!SDL_strcasecmp(k, nm)) { g_set.key2[b] = *v ? (int)SDL_GetScancodeFromName(v) : -1; done = true; break; }
       snprintf(nm, sizeof(nm), "pad_%s", g_snesButtonNames[b]);
-      if (!SDL_strcasecmp(k, nm)) { g_set.pad[b] = *v ? (int)SDL_GameControllerGetButtonFromString(v) : -1; done = true; break; }
+      if (!SDL_strcasecmp(k, nm)) { g_set.pad[b] = pad_input_from_name(v); done = true; break; }
     }
     for (int h = 0; h < HK_COUNT && !done; h++) {
       char nm[64];
@@ -154,11 +161,10 @@ void settings_save(const char* path) {
   fprintf(f, "\n[options]\n");
   for (int i = 0; i < n; i++) fprintf(f, "%s = %d\n", o[i].name, *o[i].v);
   fprintf(f, "\n[input]\n# keyboard: SDL key names, gamepad: SDL controller button names (a, b, x, y, back, start,\n"
-             "# leftshoulder, rightshoulder, dpup, ...). Leave empty to unbind.\n");
+             "# leftshoulder, righttrigger, dpup, ...). Leave empty to unbind.\n");
   for (int b = 0; b < SNES_BUTTONS; b++) {
     fprintf(f, "key_%s = %s\n", g_snesButtonNames[b], g_set.key[b] >= 0 ? SDL_GetScancodeName(g_set.key[b]) : "");
-    fprintf(f, "key2_%s = %s\n", g_snesButtonNames[b], g_set.key2[b] >= 0 ? SDL_GetScancodeName(g_set.key2[b]) : "");
-    const char* pn = g_set.pad[b] >= 0 ? SDL_GameControllerGetStringForButton(g_set.pad[b]) : NULL;
+    const char* pn = pad_input_name(g_set.pad[b]);
     fprintf(f, "pad_%s = %s\n", g_snesButtonNames[b], pn ? pn : "");
   }
   for (int h = 0; h < HK_COUNT; h++) {
